@@ -5,8 +5,7 @@ Node/CommonJS Express 5 API over a SQLite MSFS navigation database.
 ## Run
 
 - Install: `npm install`
-- Start API from repo root (DB path is cwd-relative): `node src/index.js`
-- `package.json` has no `start` script.
+- Start API from repo root (DB path is cwd-relative): `npm start` (runs `node .`) or `node src/index.js`.
 - Requires `.env` with `PORT` and `MSFS_PATH`; `.env` is gitignored. `.env-sample` is only a template and has empty `MSFS_PATH`.
 - Port in current local setup is `13126`.
 

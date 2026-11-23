@@ -18,7 +18,7 @@ function request(req, res) {
             if (!Number.isFinite(lat) || lat < -90 || lat > 90 ||
                 !Number.isFinite(lon) || lon < -180 || lon > 180 ||
                 !Number.isFinite(radius) || radius <= 0) {
-                status(res, 400, "Please query valid params: lat, lon, radius")
+                status(res, 400, "Invalid nearby search params. Please fill all required params: lat, lon, radius. Please notice that lat must be between -90 and 90, lon between -180 and 180, and radius must be greater than 0 (nautical miles)")
                 return;
             }
 

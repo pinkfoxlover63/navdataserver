@@ -1,0 +1,1 @@
+- Prefers 400 validation errors to explain acceptable parameter values and ranges, rather than only saying the request is invalid. Confidence: 0.88
