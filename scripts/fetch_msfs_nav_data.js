@@ -5,7 +5,7 @@ const root = path.resolve(__dirname, "..")
 const {parseArgs} = require("node:util")
 require("dotenv").config()
 
-const navDataReaderExe = path.join(root, 'resources', 'navdatareader', 'navdatareader.exe')
+const navDataReaderExe = process.env.NAV_DATA_READER_EXE ? path.resolve(process.env.NAV_DATA_READER_EXE) : path.join(root, 'resources', 'navdatareader', 'navdatareader.exe')
 const sqliteOutput = process.env.DATA_OUTPUT ? path.resolve(process.env.DATA_OUTPUT) : path.join(root, 'data', 'navdata.sqlite')
 const outputDir = path.join(root, "data")
 const flightSim = process.env.FS ? process.env.FS : "MSFS"
