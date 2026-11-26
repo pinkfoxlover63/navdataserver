@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Document</title>
+</head>
+<body>
+    <canvas id="canvas" style="width: 100%; height: 100%;" width="1920" height="1080">
+
+    </canvas>
+    <script>
+        const canvas = document.getElementById("canvas")
+        const context = canvas.getContext("2d")
+        const OFFSETX = 106000
+        const OFFSETY = 10000
+
+        function drawLine(start, end) {
+            //console.log(`drawing ${start} ${end}`)
+            context.beginPath()
+            context.moveTo(start.x, start.y)
+            context.lineTo(end.x, end.y)
+            context.stroke()
+        }
+
+        function drawWithData(start, end) {
+            let s = {
+                x: (start.lon-108.19) * 40000,
+                y: (start.lat-16.03) * 40000
+            }
+            let e = {
+                x: (end.lon-108.19) * 40000,
+                y: (end.lat-16.03) * 40000
+            }
+            //console.log(s, e);
+            drawLine(s,e)
+        }
+
+        fetch("http://localhost:13126/api/v1/taxipath/VVDN").then(res=>{
+            return res.text()
+        }).then(data => {
+            let dat = JSON.parse(data)
+            //console.log(dat)
+            dat.data.taxi_path.forEach(e => {
+                drawWithData(e.start_coordinates, e.end_coordinates)
+            })
+        })
+        
+    </script>
+</body>
+</html>

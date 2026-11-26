@@ -33,7 +33,7 @@ function request(req, res) {
         } else if (z[1]) {
             let row = database.getWaypoint(z[1], z[0]);
             if (!row) {
-                status(res, 404, `There is no waypoint named ${z[1]}`)
+                status(res, 404, `There is no waypoint named ${z[1]} in region ${z[0]}`)
                 return
             }
             out.data = standardization(endpoint_url,row)
@@ -88,5 +88,6 @@ function standardization(endpoint_url, row) {
 }
 
 module.exports = {
-    request
+    request,
+    standardization
 }
