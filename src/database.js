@@ -16,8 +16,9 @@ const frequencies = db.prepare("SELECT * FROM com WHERE airport_id = ?")
 const taxipath = db.prepare("SELECT * FROM taxi_path WHERE airport_id = ?")
 const runway = db.prepare("SELECT * FROM runway WHERE airport_id = ?")
 const runwayEnd = db.prepare("SELECT * FROM runway_end WHERE runway_end_id = ?")
-
 const runwayId = db.prepare("SELECT * FROM runway WHERE runway_id = ?") 
+const procedure = db.prepare("SELECT * FROM approach WHERE approach_id = ? AND airport_ident LIKE ?")
+const procedureFix = db.prepare("SELECT * FROM approach_leg WHERE approach_id = ?")
 
 const EARTH_RADIUS_NM = 3440.065
 
@@ -530,6 +531,54 @@ function getRunwayEndByRunwayId(id) {
     }
 }
 
+function searchProcedures(filter = {}, per_page = 50, page = 1) {
+    let pag = pagination(per_page, page)
+    let cond = []
+    let param = []
+
+    if (filter.ident) {
+        cond.push("airport_ident LIKE ?")
+        param.push(filter.ident)
+    }
+
+    if (filter.name) {
+        cond.push("(arinc_name LIKE ? OR fix_ident LIKE ?)")
+        param.push(`%${filter.name}%`, `%${filter.name}%`)
+    }
+
+    if (filter.type) {
+        if (filter.type.toUpperCase() == "SID") {
+            cond.push("suffix LIKE 'D'")
+        } else if (filter.type.toUpperCase() == "STAR") {
+            cond.push("suffix LIKE 'A'")
+        } else {
+            cond.push("(NOT suffix LIKE 'A' AND NOT suffix LIKE 'D')")
+        }
+    }
+
+    if (filter.runway) {
+        cond.push("runway_name LIKE ?")
+        param.push(filter.runway)
+    }
+
+    sql = "SELECT * FROM approach"
+    if (cond.length > 0) sql += " WHERE " + cond.join(" AND ")
+    sql += " LIMIT ? OFFSET ?"
+    param.push(pag.per_page, pag.offset)
+    console.log(sql)
+    return db.prepare(sql).all(...param)
+}
+
+function getProcedure(ident, id) {
+    let proc = procedure.get(id, ident)
+    if (!proc) return null
+    let fixes = procedureFix.all(proc.approach_id)
+    return {
+        procedure: proc,
+        fixes: fixes
+    }
+}
+
 function pagination(per_page = 50, page = 1) {
     per_page = Number(per_page)
     if (!Number.isFinite(per_page)) per_page = 50
@@ -572,5 +621,8 @@ module.exports = {
     getTaxiPath,
     getRunways,
     getRunwayEndByRunwayId,
+    getRunwayEnd,
+    searchProcedures,
+    getProcedure,
     pagination
 }
