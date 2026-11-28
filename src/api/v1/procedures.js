@@ -1,6 +1,6 @@
 const {status, ok} = require("../../utils/response")
 const database = require("../../database")
-const { pagination, searchProcedures, getProcedure, getWaypoint, getRunwayEnd, getAirport } = database
+const { pagination, searchProcedures, getProcedure, getWaypoint, getRunwayEnd, getAirport, getTransitions, getTransitionLegs } = database
 
 function request(req, res) {
     // <airport>/<procedure_id>
@@ -47,6 +47,7 @@ function standardization(endpoint_url, row) {
     let data = {
         name: (row.suffix != "A" && row.suffix != "D") ? `${row.arinc_name}` : row.fix_ident,
         type: row.type,
+        runway: row.runway_name,
         procedure_type: proc_type,
         altitude: row.altitude,
         heading: row.heading,
@@ -83,10 +84,62 @@ function standardizationWp(row) {
     return data;
 }
 
+function standardizationLegs(proc, e) {
+    let leg = {
+        is_missed: Boolean(e.is_missed),
+        type: e.type,
+        alt_descriptor: e.alt_descriptor,
+        turn_direction: e.turn_direction,
+        is_flyover: Boolean(e.is_flyover),
+        is_true_course: Boolean(e.is_true_course),
+        course: e.course,
+        distance: e.distance,
+        time: e.time,
+        theta: e.theta,
+        rho: e.rho,
+        altitude1: e.altitude1,
+        altitude2: e.altitude2,
+        speed_limit_type: e.speed_limit_type,
+        speed_limit: e.speed_limit,
+        vertical_angle: e.vertical_angle
+    }
+    
+    if (e.fix_ident) {
+        let wp = getWaypoint(e.fix_ident, e.fix_region)
+        let swp;
+        if (wp) {
+            swp = standardizationWp(wp)
+        } else {
+            let endrw = getRunwayEnd(proc.runway_end_id)
+            swp = {
+                ident: e.fix_ident,
+                latitude: endrw.laty,
+                longtitude: endrw.lonx,
+                region: e.fix_region,
+                type: "R",
+                mag_var: null,
+                is_artificial: true,
+                is_airport_link: true,
+                airport: {
+                    id: getAirport(proc.airport_ident).airport_id,
+                    ident: proc.airport_ident
+                },
+                coordinates: {
+                    lat: endrw.laty,
+                    lon: endrw.lonx
+                }
+            }
+        }
+        leg.fix_information = swp
+    }
+    return leg
+}
+
 function standardizationFix(endpoint_url, data) {
     let proc = data.procedure
     let fixes = data.fixes
 
+    //console.log(data)
     let dat = {
         name: (proc.suffix != "A" && proc.suffix != "D") ? `${proc.arinc_name}` : proc.fix_ident,
         type: proc.type,
@@ -97,56 +150,39 @@ function standardizationFix(endpoint_url, data) {
 
     let legs = []
     fixes.forEach(e => {
-        let leg = {
-            is_missed: Boolean(e.is_missed),
-            type: e.type,
-            alt_descriptor: e.alt_descriptor,
-            turn_direction: e.turn_direction,
-            is_flyover: Boolean(e.is_flyover),
-            is_true_course: Boolean(e.is_true_course),
-            course: e.course,
-            distance: e.distance,
-            time: e.time,
-            theta: e.theta,
-            rho: e.rho,
-            altitude1: e.altitude1,
-            altitude2: e.altitude2,
-            speed_limit_type: e.speed_limit_type,
-            speed_limit: e.speed_limit,
-            vertical_angle: e.vertical_angle
-        }
-        
-        if (e.fix_ident) {
-            let wp = getWaypoint(e.fix_ident, e.fix_region)
-            let swp;
-            if (wp) {
-                swp = standardizationWp(wp)
-            } else {
-                let endrw = getRunwayEnd(proc.runway_end_id)
-                swp = {
-                    ident: e.fix_ident,
-                    latitude: endrw.laty,
-                    longtitude: endrw.lonx,
-                    region: e.fix_region,
-                    type: "R",
-                    mag_var: null,
-                    is_artificial: true,
-                    is_airport_link: true,
-                    airport: {
-                        id: getAirport(proc.airport_ident).airport_id,
-                        ident: proc.airport_ident
-                    },
-                    coordinates: {
-                        lat: endrw.laty,
-                        lon: endrw.lonx
-                    }
-                }
-            }
-            leg.fix_information = swp
-        }
+        let leg = standardizationLegs(proc, e)
         legs.push(leg)
     })
     dat.legs = legs
+
+    let transition = getTransitions(proc.approach_id)
+
+    let transitions = []
+    if (transition.length > 0) {
+        transition.forEach(e => {
+            let transitionLegs = getTransitionLegs(e.transition_id)
+            let trans_data = {
+                ident: e.fix_ident,
+                type: e.type,
+                altitude: e.altitude,
+            }
+            if (e.dme_ident) {
+                trans_data.dme = {
+                    ident: e.dme_ident,
+                    region: e.dme_region,
+                    radial: e.dme_radial,
+                    distance: e.dme_distance
+                }
+            }
+            let trans_leg = []
+            transitionLegs.forEach(e1 => {
+                trans_leg.push(standardizationLegs(proc, e1))
+            })
+            trans_data.legs = trans_leg
+            transitions.push(trans_data)
+        })
+    }
+    dat.transitions = transitions
     return dat
 }
 

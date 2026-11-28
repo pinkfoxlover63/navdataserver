@@ -19,6 +19,8 @@ const runwayEnd = db.prepare("SELECT * FROM runway_end WHERE runway_end_id = ?")
 const runwayId = db.prepare("SELECT * FROM runway WHERE runway_id = ?") 
 const procedure = db.prepare("SELECT * FROM approach WHERE approach_id = ? AND airport_ident LIKE ?")
 const procedureFix = db.prepare("SELECT * FROM approach_leg WHERE approach_id = ?")
+const transition = db.prepare("SELECT * FROM transition WHERE approach_id = ?")
+const transitionLeg = db.prepare("SELECT * FROM transition_leg WHERE transition_id = ?")
 
 const EARTH_RADIUS_NM = 3440.065
 
@@ -595,6 +597,14 @@ function pagination(per_page = 50, page = 1) {
     }
 }
 
+function getTransitions(approach_id) {
+    return transition.all(approach_id)
+}
+
+function getTransitionLegs(transition_id) {
+    return transitionLeg.all(transition_id)
+}
+
 module.exports = {
     requestMetadata,
     searchWaypoint,
@@ -624,5 +634,7 @@ module.exports = {
     getRunwayEnd,
     searchProcedures,
     getProcedure,
+    getTransitions,
+    getTransitionLegs,
     pagination
 }
