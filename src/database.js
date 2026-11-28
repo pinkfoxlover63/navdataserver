@@ -281,7 +281,7 @@ function searchNdb(filter = {}, per_page = 50, page = 1) {
         params.push(`%${filter.name}%`)
     } else {
         cond.push(`ident LIKE ?`)
-        params.push(`%${filter.ident}%`)
+        params.push(`${filter.ident}`)
     }
 
     if (filter.region) {
