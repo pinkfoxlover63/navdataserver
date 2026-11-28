@@ -93,29 +93,35 @@ function parseRoute(route, startAirport, endAirport, startRunway, endRunway, dat
         const token = enrouteTokens[i]
         const tokenFix = parseWaypointToken(token)
         const previous = resolved[resolved.length - 1]
-        if (previous && i + 1 < enrouteTokens.length && !token.includes(":")) {
+        const airwayRows = token.includes(":") ? [] : database.getRouteAirway(token)
+        if (airwayRows.length > 0) {
+            if (!previous) throw new Error(`Airway ${token} requires an entry waypoint before it`)
+            if (i + 1 >= enrouteTokens.length) throw new Error(`Airway ${token} requires an exit waypoint after it`)
             const nextToken = enrouteTokens[i + 1]
             const nextFix = parseWaypointToken(nextToken)
-            const airwayRows = database.getRouteAirway(token)
-            if (airwayRows.length > 0) {
-                const nextCandidates = database.getRouteWaypoints(nextFix.ident, nextFix.region)
-                if (nextCandidates.length === 0) throw new Error(`Route fix ${nextToken} was not found`)
-                const paths = findAirwayPath(airwayRows, previous.candidates.map(row => row.waypoint_id), nextCandidates.map(row => row.waypoint_id))
-                if (paths.length === 0) throw new Error(`Airway ${token} does not connect ${previous.ident} to ${nextToken}`)
-                if (paths.length > 1) throw new Error(`Airway ${token} has multiple paths between ${previous.ident} and ${nextToken}`)
-                const path = paths[0]
-                for (const id of path.ids.slice(1, -1)) {
-                    const row = database.getWaypointById(id)
-                    if (row) resolved.push({ kind: "waypoint", ident: row.ident, candidates: [row], fix: { ...standardizeWaypoint(row), source: "airway", airway: token, fragment: path.fragment } })
-                }
-                const pathEnd = database.getWaypointById(path.ids[path.ids.length - 1])
-                resolved.push({ kind: "waypoint", ident: nextToken, candidates: [pathEnd], fix: { ...standardizeWaypoint(pathEnd), source: "airway", airway: token, fragment: path.fragment } })
-                i++
-                continue
+            const nextCandidates = database.getRouteWaypoints(nextFix.ident, nextFix.region)
+            if (nextCandidates.length === 0) throw new Error(`Airway ${token} exit waypoint ${nextToken} was not found`)
+            const airwayWaypointIds = new Set(airwayRows.flatMap(row => [row.from_waypoint_id, row.to_waypoint_id]))
+            const validEntry = previous.candidates.some(row => airwayWaypointIds.has(row.waypoint_id))
+            const validExit = nextCandidates.some(row => airwayWaypointIds.has(row.waypoint_id))
+            if (!validEntry) throw new Error(`Waypoint ${previous.ident} is not a valid entry to airway ${token}`)
+            if (!validExit) throw new Error(`Waypoint ${nextToken} is not a valid exit from airway ${token}`)
+            const paths = findAirwayPath(airwayRows, previous.candidates.map(row => row.waypoint_id), nextCandidates.map(row => row.waypoint_id))
+            if (paths.length === 0) throw new Error(`Airway ${token} has no continuous path from entry ${previous.ident} to exit ${nextToken}`)
+            if (paths.length > 1) throw new Error(`Airway ${token} has multiple paths between entry ${previous.ident} and exit ${nextToken}`)
+            const path = paths[0]
+            for (const id of path.ids.slice(1, -1)) {
+                const row = database.getWaypointById(id)
+                if (row) resolved.push({ kind: "waypoint", ident: row.ident, candidates: [row], fix: { ...standardizeWaypoint(row), source: "airway", airway: token, fragment: path.fragment } })
             }
+            const pathEnd = database.getWaypointById(path.ids[path.ids.length - 1])
+            resolved.push({ kind: "waypoint", ident: nextToken, candidates: [pathEnd], fix: { ...standardizeWaypoint(pathEnd), source: "airway", airway: token, fragment: path.fragment } })
+            i++
+            continue
         }
 
         const candidates = database.getRouteWaypoints(tokenFix.ident, tokenFix.region)
+        if (candidates.length === 0 && database.getRouteAirway(token).length > 0) throw new Error(`Airway ${token} requires an entry waypoint before it and an exit waypoint after it`)
         if (candidates.length === 0) throw new Error(`Route fix or airway ${token} was not found`)
         if (candidates.length > 1) throw new Error(`Route fix ${token} is ambiguous; qualify it as REGION:IDENT`)
         resolved.push({ kind: "waypoint", ident: tokenFix.ident, candidates, fix: { ...standardizeWaypoint(candidates[0]), source: "direct" } })

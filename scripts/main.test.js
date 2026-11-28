@@ -283,6 +283,30 @@ test("Endpoint: route parser expands airway fixes", async () => {
   expect(body.data.fixes[1].source).toBe("airway");
 });
 
+test("Endpoint: route parser rejects an invalid airway entry waypoint", async () => {
+  const response = await fetch(`http://localhost:${PORT}/api/v1/route?start=05C&end=05C&route=DEVID%20A%20URBOR`);
+  expect(response.status).toBe(400);
+
+  const body = await response.json();
+  expect(body.response.message).toContain("DEVID is not a valid entry to airway A");
+});
+
+test("Endpoint: route parser rejects an invalid airway exit waypoint", async () => {
+  const response = await fetch(`http://localhost:${PORT}/api/v1/route?start=05C&end=05C&route=ZAO%20A%20DEVID`);
+  expect(response.status).toBe(400);
+
+  const body = await response.json();
+  expect(body.response.message).toContain("DEVID is not a valid exit from airway A");
+});
+
+test("Endpoint: route parser requires an airway exit waypoint", async () => {
+  const response = await fetch(`http://localhost:${PORT}/api/v1/route?start=05C&end=05C&route=ZAO%20A`);
+  expect(response.status).toBe(400);
+
+  const body = await response.json();
+  expect(body.response.message).toContain("requires an exit waypoint");
+});
+
 test("Endpoint: route parser expands airway fixes in reverse", async () => {
   const response = await fetch(`http://localhost:${PORT}/api/v1/route?start=05C&end=05C&route=URBOR%20A%20ZAO`);
   expect(response.status).toBe(200);
