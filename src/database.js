@@ -31,6 +31,7 @@ const routeProcedure = db.prepare("SELECT * FROM approach WHERE approach_id = ?"
 const routeProcedureFixes = db.prepare("SELECT * FROM approach_leg WHERE approach_id = ? ORDER BY approach_leg_id")
 const routeTransitions = db.prepare("SELECT * FROM transition WHERE approach_id = ? ORDER BY transition_id")
 const routeTransitionLegs = db.prepare("SELECT * FROM transition_leg WHERE transition_id = ? ORDER BY transition_leg_id")
+const boundary = db.prepare("SELECT * FROM boundary WHERE boundary_id = ?")
 
 const EARTH_RADIUS_NM = 3440.065
 
@@ -648,6 +649,37 @@ function getRouteProcedure(approachId) {
     }
 }
 
+function getBoundary(id) {
+    return boundary.get(id)
+}
+
+function searchBoundaryNearby() {
+
+}
+
+function searchBoundary(filter = {}, per_page = 50, page = 1) {
+    let cond = []
+    let param = []
+
+    if (filter.name) {
+        cond.push("name LIKE ?")
+        param.push(`%${filter.name}%`)
+    }
+    if (filter.type) {
+        cond.push("type LIKE ?")
+        param.push(filter.type)
+    }
+
+    sql = "SELECT * FROM boundary"
+    if (cond.length > 0) sql += " WHERE " + cond.join(" AND ")
+    
+    let pag = pagination(per_page, page)
+    sql += " LIMIT ? OFFSET ?"
+    param.push(pag.per_page, pag.offset)
+
+    return db.prepare(sql).all(...param)
+}
+
 module.exports = {
     getRouteWaypoints,
     getRouteProcedures,
@@ -685,5 +717,8 @@ module.exports = {
     getProcedure,
     getTransitions,
     getTransitionLegs,
+    getBoundary,
+    searchBoundary,
+    searchBoundaryNearby,
     pagination
 }
