@@ -32,6 +32,7 @@ const routeProcedureFixes = db.prepare("SELECT * FROM approach_leg WHERE approac
 const routeTransitions = db.prepare("SELECT * FROM transition WHERE approach_id = ? ORDER BY transition_id")
 const routeTransitionLegs = db.prepare("SELECT * FROM transition_leg WHERE transition_id = ? ORDER BY transition_leg_id")
 const boundary = db.prepare("SELECT * FROM boundary WHERE boundary_id = ?")
+const ils = db.prepare("SELECT * FROM ils WHERE loc_runway_end_id = ?")
 
 const EARTH_RADIUS_NM = 3440.065
 
@@ -653,8 +654,60 @@ function getBoundary(id) {
     return boundary.get(id)
 }
 
-function searchBoundaryNearby() {
+function searchBoundaryNearby(lat, lon, radiusNm, per_page = 50, page = 1) {
+    const pag = pagination(per_page, page)
+    const latDelta = radiusNm / 60
+    const cosLat = Math.cos(lat * Math.PI / 180)
+    const lonDelta = cosLat === 0 ? 180 : Math.min(180, latDelta / cosLat)
+    const minLat = Math.max(-90, lat - latDelta)
+    const maxLat = Math.min(90, lat + latDelta)
+    const minLon = lon - lonDelta
+    const maxLon = lon + lonDelta
 
+    let sql = "SELECT * FROM boundary WHERE min_laty <= ? AND max_laty >= ? AND "
+    const params = [maxLat, minLat]
+    if (minLon < -180) {
+        sql += "(max_lonx >= ? OR min_lonx <= ?)"
+        params.push(minLon + 360, maxLon)
+    } else if (maxLon > 180) {
+        sql += "(max_lonx >= ? OR min_lonx <= ?)"
+        params.push(minLon, maxLon - 360)
+    } else {
+        sql += "min_lonx <= ? AND max_lonx >= ?"
+        params.push(maxLon, minLon)
+    }
+
+    const rows = db.prepare(sql).all(...params).map(row => {
+        const geometry = row.geometry
+        const points = []
+        const count = geometry.readUInt32BE(0)
+        for (let i = 0; i < count; i++) {
+            points.push([geometry.readFloatBE(4 + i * 8), geometry.readFloatBE(8 + i * 8)])
+        }
+
+        let inside = false
+        let minDistance = Infinity
+        const cosLatRad = Math.cos(lat * Math.PI / 180)
+        for (let i = 0, j = points.length - 1; i < points.length; j = i++) {
+            const [xi, yi] = points[i]
+            const [xj, yj] = points[j]
+            if ((yi > lat) !== (yj > lat) && lon < ((xj - xi) * (lat - yi)) / (yj - yi) + xi) inside = !inside
+
+            const x1 = (xi - lon) * cosLatRad * 60
+            const y1 = (yi - lat) * 60
+            const x2 = (xj - lon) * cosLatRad * 60
+            const y2 = (yj - lat) * 60
+            const dx = x2 - x1
+            const dy = y2 - y1
+            const t = Math.max(0, Math.min(1, -(x1 * dx + y1 * dy) / (dx * dx + dy * dy || 1)))
+            minDistance = Math.min(minDistance, Math.hypot(x1 + t * dx, y1 + t * dy))
+        }
+
+        const distance = inside ? 0 : minDistance
+        return distance <= radiusNm ? { ...row, distance_nm: distance } : null
+    }).filter(Boolean).sort((a, b) => a.distance_nm - b.distance_nm || a.boundary_id - b.boundary_id)
+
+    return rows.slice(pag.offset, pag.offset + pag.per_page)
 }
 
 function searchBoundary(filter = {}, per_page = 50, page = 1) {
@@ -678,6 +731,10 @@ function searchBoundary(filter = {}, per_page = 50, page = 1) {
     param.push(pag.per_page, pag.offset)
 
     return db.prepare(sql).all(...param)
+}
+
+function getIls(end_id) {
+    return ils.get(end_id)
 }
 
 module.exports = {
@@ -720,5 +777,6 @@ module.exports = {
     getBoundary,
     searchBoundary,
     searchBoundaryNearby,
+    getIls,
     pagination
 }

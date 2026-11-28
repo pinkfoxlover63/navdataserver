@@ -1,6 +1,6 @@
 const {status, ok} = require("../../utils/response")
 const database = require("../../database")
-const { pagination, getRunways, getAirport, getRunwayEndByRunwayId } = database
+const { pagination, getRunways, getAirport, getRunwayEndByRunwayId, getIls } = database
 
 function request(req, res) {
     
@@ -31,6 +31,8 @@ function request(req, res) {
 
 function standardization(row) {
     let ends = getRunwayEndByRunwayId(row.runway_id)
+    let ilsp = getIls(ends.primary.runway_end_id)
+    let ilss = getIls(ends.secondary.runway_end_id)
     let end_data = {
         primary: {
             name: ends.primary.name,
@@ -110,6 +112,101 @@ function standardization(row) {
         end_data.secondary.vasi.right = {
             type: ends.secondary.right_vasi_type,
             pitch: ends.secondary.right_vasi_pitch
+        }
+    }
+    end_data.primary.has_ils = false
+    end_data.secondary.has_ils = false
+    if (ilsp) {
+        end_data.primary.has_ils = true
+        end_data.primary.ils = {
+            ident: ilsp.ident,
+            name: ilsp.name,
+            type: ilsp.type,
+            frequency: ilsp.frequency,
+            range: ilsp.range,
+            mag_var: ilsp.mag_var,
+            has_backcourse: Boolean(ilsp.has_backcourse),
+            dme_range: ilsp.dme_range,
+            dme_altitude: ilsp.dme_altitude,
+            gs_range: ilsp.gs_range,
+            gs_pitch: ilsp.gs_pitch,
+            gs_altitude: ilsp.gs_altitude,
+            loc_heading: ilsp.loc_heading,
+            loc_width: ilsp.loc_width,
+            altitude: ilsp.altitude,
+            coordinates: {
+                dme: {
+                    lon: ilsp.dme_lonx,
+                    lat: ilsp.dme_laty
+                },
+                gs: {
+                    lon: ilsp.gs_lonx,
+                    lat: ilsp.gs_laty
+                },
+                end: {
+                    1: {
+                        lon: ilsp.end1_lonx,
+                        lat: ilsp.end1_laty,
+                    },
+                    2: {
+                        lon: ilsp.end2_lonx,
+                        lat: ilsp.end2_laty
+                    },
+                    mid: {
+                        lon: ilsp.end_mid_lonx,
+                        lat: ilsp.end_mid_laty
+                    }
+                },
+                lon: ilsp.lonx,
+                lat: ilsp.laty
+            }
+        }
+    }
+
+    if (ilss) {
+        end_data.secondary.has_ils = true
+        end_data.secondary.ils = {
+            ident: ilss.ident,
+            name: ilss.name,
+            type: ilss.type,
+            frequency: ilss.frequency,
+            range: ilss.range,
+            mag_var: ilss.mag_var,
+            has_backcourse: Boolean(ilss.has_backcourse),
+            dme_range: ilss.dme_range,
+            dme_altitude: ilss.dme_altitude,
+            gs_range: ilss.gs_range,
+            gs_pitch: ilss.gs_pitch,
+            gs_altitude: ilss.gs_altitude,
+            loc_heading: ilss.loc_heading,
+            loc_width: ilss.loc_width,
+            altitude: ilss.altitude,
+            coordinates: {
+                dme: {
+                    lon: ilss.dme_lonx,
+                    lat: ilss.dme_laty
+                },
+                gs: {
+                    lon: ilss.gs_lonx,
+                    lat: ilss.gs_laty
+                },
+                end: {
+                    1: {
+                        lon: ilss.end1_lonx,
+                        lat: ilss.end1_laty,
+                    },
+                    2: {
+                        lon: ilss.end2_lonx,
+                        lat: ilss.end2_laty
+                    },
+                    mid: {
+                        lon: ilss.end_mid_lonx,
+                        lat: ilss.end_mid_laty
+                    }
+                },
+                lon: ilss.lonx,
+                lat: ilss.laty
+            }
         }
     }
 

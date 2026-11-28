@@ -369,6 +369,33 @@ test("Endpoint: route parser rejects invalid runway ends", async () => {
   expect(response.status).toBe(400);
 });
 
+test("Endpoint: regions nearby", async () => {
+  const response = await fetch(`http://localhost:${PORT}/api/v1/region/nearby?lat=54.781&lon=-127.167&radius=1`);
+  expect(response.status).toBe(200);
+
+  const body = await response.json();
+  expect(body.data.some((region) => region.name === "SMITHERS" && region.distance_nm === 0)).toBe(true);
+  expect(body.pagination.per_page).toBe(50);
+});
+
+test("Endpoint: regions nearby pagination", async () => {
+  const response = await fetch(`http://localhost:${PORT}/api/v1/region/nearby?lat=54.78&lon=-127.16&radius=100&per_page=1&page=2`);
+  expect(response.status).toBe(200);
+
+  const body = await response.json();
+  expect(body.data).toHaveLength(1);
+  expect(body.pagination.page).toBe(2);
+  expect(body.pagination.offset).toBe(1);
+});
+
+test("Endpoint: regions nearby rejects invalid parameters", async () => {
+  const response = await fetch(`http://localhost:${PORT}/api/v1/region/nearby?lat=91&lon=-127&radius=1`);
+  expect(response.status).toBe(400);
+
+  const body = await response.json();
+  expect(body.response.message).toContain("lat must be between -90 and 90");
+});
+
 test("Endpoint: airways nearby", async () => {
   const response = await fetch(
     `http://localhost:${PORT}/api/v1/airways/nearby?lat=22.246666&lon=113.613342&radius=1`
