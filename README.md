@@ -62,14 +62,14 @@ All API routes use `/api/v1/{endpoint}`. Endpoints support `GET`; CORS is enable
 | `waypoints` | Search, lookup by region and ident, nearby search | `/api/v1/waypoints/?name=DEVID` |
 | `ndb` | NDB search, lookup, nearby search | `/api/v1/ndb/nearby?lat=40&lon=-73&radius=10` |
 | `vor` | VOR search, lookup, nearby search | `/api/v1/vor/AG/HN` |
-| `airports` | Airport search, lookup by ident, nearby search | `/api/v1/airports/?ident=JFK` |
+| `airports` | Airport search, lookup by ICAO ident, nearby search | `/api/v1/airports/?ident=KJFK` |
 | `airways` | Airway search, fragments, nearby search | `/api/v1/airways/A/1` |
-| `procedures` | Procedure search and lookup by airport/procedure ID | `/api/v1/procedures/?airport=JFK&type=SID` |
-| `route` | Parse a route between airports | `/api/v1/route?start=JFK&end=LAX&route=...` |
+| `procedures` | Procedure search and lookup by airport/procedure ID | `/api/v1/procedures/?airport=KJFK&type=SID` |
+| `route` | Parse a route between airports | `/api/v1/route?start=KJFK&end=KLAX&route=...` |
 | `region` | Boundary search, lookup by ID, nearby boundaries | `/api/v1/region/nearby?lat=40&lon=-73&radius=10` |
-| `runway` | Runways and runway-end details for an airport | `/api/v1/runway/JFK` |
-| `frequencies` | Frequencies for an airport | `/api/v1/frequencies/JFK` |
-| `taxipath` | Taxi paths for an airport | `/api/v1/taxipath/JFK` |
+| `runway` | Runways and runway-end details for an airport | `/api/v1/runway/KJFK` |
+| `frequencies` | Frequencies for an airport | `/api/v1/frequencies/KJFK` |
+| `taxipath` | Taxi paths for an airport | `/api/v1/taxipath/KJFK` |
 
 Search endpoints accept `per_page` and `page`; page size defaults to 50 and is clamped to 1–100. Nearby endpoints accept `lat`, `lon`, and `radius` (nautical miles), and return results ordered by distance where applicable. Nearby latitude must be from -90 to 90, longitude from -180 to 180, and radius greater than zero.
 

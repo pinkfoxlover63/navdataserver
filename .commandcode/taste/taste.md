@@ -1,2 +1,3 @@
 - Prefers 400 validation errors to explain acceptable parameter values and ranges, rather than only saying the request is invalid. Confidence: 0.88
 - For analogous API endpoints, prefers matching the established behavior and contract of existing sibling endpoints (e.g. mirroring NDB or waypoint endpoints). Confidence: 0.9
+- In airport API documentation and examples, prefers ICAO identifiers rather than IATA codes. Confidence: 0.9
