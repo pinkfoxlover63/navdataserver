@@ -77,7 +77,13 @@ test("Endpoint: CORS preflight", async () => {
 });
 
 test("Endpoint: metadata", async () => {
-  await expect(httpEndpoint("metadata")).resolves.toBe(200);
+  const response = await fetch(`http://localhost:${PORT}/api/v1/metadata`);
+  expect(response.status).toBe(200);
+
+  const body = await response.json();
+  expect(body.response.status).toBe(200);
+  expect(body.data.airac_cycle).toBe("2611");
+  expect(body.data.valid_through).toBe("2026-11-25");
 });
 
 test("Endpoint: waypoints search", async () => {

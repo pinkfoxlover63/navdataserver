@@ -21,7 +21,10 @@ const {values} = parseArgs({
 
 console.log("============= Fetching FS Nav Data =============")
 const r = proc.spawnSync(navDataReaderExe, ['-f', values.fs, '-o', values.o, '-b', values.p], {stdio: 'inherit'})
-if (r.status !== 0) process.exit(r.status ?? 1)
+if (r.status !== 0) {
+  console.log(r.error)
+  process.exit(r.status ?? 1)
+}
 
 // Best-effort: relocate navdatareader log files into data/ so they never fail
 // the fetch and never litter the working tree. Missing logs are not an error.
