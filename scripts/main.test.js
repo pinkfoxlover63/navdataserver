@@ -264,6 +264,87 @@ test("Endpoint: airports nearby invalid params", async () => {
   expect(body.response.message).toContain("radius must be greater than 0");
 });
 
+test("Endpoint: route parser validates required params", async () => {
+  const response = await fetch(`http://localhost:${PORT}/api/v1/route?start=05C&end=05C&route=ZAO`);
+  expect(response.status).toBe(200);
+
+  const invalid = await fetch(`http://localhost:${PORT}/api/v1/route?start=05C&route=FIX`);
+  expect(invalid.status).toBe(400);
+  const body = await invalid.json();
+  expect(body.response.message).toContain("start and end");
+});
+
+test("Endpoint: route parser expands airway fixes", async () => {
+  const response = await fetch(`http://localhost:${PORT}/api/v1/route?start=05C&end=05C&route=ZAO%20A%20URBOR`);
+  expect(response.status).toBe(200);
+
+  const body = await response.json();
+  expect(body.data.fixes.map((fix) => fix.ident)).toEqual(["ZAO", "PEXEL", "URBOR"]);
+  expect(body.data.fixes[1].source).toBe("airway");
+});
+
+test("Endpoint: route parser expands airway fixes in reverse", async () => {
+  const response = await fetch(`http://localhost:${PORT}/api/v1/route?start=05C&end=05C&route=URBOR%20A%20ZAO`);
+  expect(response.status).toBe(200);
+
+  const body = await response.json();
+  expect(body.data.fixes.map((fix) => fix.ident)).toEqual(["URBOR", "PEXEL", "ZAO"]);
+});
+
+test("Endpoint: route parser resolves a STAR for the requested runway", async () => {
+  const response = await fetch(`http://localhost:${PORT}/api/v1/route?start=05C&end=05C&end_runway=08&route=ZAO%20LUCIT3`);
+  expect(response.status).toBe(200);
+
+  const body = await response.json();
+  expect(body.data.procedures).toHaveLength(1);
+  expect(body.data.procedures[0].name).toBe("LUCIT3");
+  expect(body.data.procedures[0].type).toBe("STAR");
+});
+
+test("Endpoint: route parser warns and continues on SID runway mismatch", async () => {
+  const response = await fetch(`http://localhost:${PORT}/api/v1/route?start=05U&end=05C&start_runway=18&route=MINES1%20ZAO`);
+  expect(response.status).toBe(200);
+
+  const body = await response.json();
+  expect(body.data.fixes.map((fix) => fix.ident)).toEqual(["ZAO"]);
+  expect(body.data.procedures).toEqual([]);
+  expect(body.warnings[0].type).toBe("SID");
+  expect(body.warnings[0].runway).toBe("18");
+});
+
+test("Endpoint: route parser returns warning for a SID at a different airport", async () => {
+  const response = await fetch(`http://localhost:${PORT}/api/v1/route?start=05C&end=05C&route=MINES1%20ZAO`);
+  expect(response.status).toBe(200);
+
+  const body = await response.json();
+  expect(body.data.fixes.map((fix) => fix.ident)).toEqual(["ZAO"]);
+  expect(body.data.procedures).toEqual([]);
+  expect(body.warnings[0].type).toBe("SID");
+  expect(body.warnings[0].token).toBe("MINES1");
+});
+
+test("Endpoint: route parser disambiguates fixes by region", async () => {
+  const response = await fetch(`http://localhost:${PORT}/api/v1/route?start=05C&end=05C&route=K5:COOKS`);
+  expect(response.status).toBe(200);
+
+  const body = await response.json();
+  expect(body.data.fixes[0].ident).toBe("COOKS");
+  expect(body.data.fixes[0].region).toBe("K5");
+});
+
+test("Endpoint: route parser rejects unresolved fixes", async () => {
+  const response = await fetch(`http://localhost:${PORT}/api/v1/route?start=05C&end=05C&route=NOTAREALFIX`);
+  expect(response.status).toBe(400);
+
+  const body = await response.json();
+  expect(body.response.message).toContain("was not found");
+});
+
+test("Endpoint: route parser rejects invalid runway ends", async () => {
+  const response = await fetch(`http://localhost:${PORT}/api/v1/route?start=05C&end=05C&start_runway=37&route=ZAO`);
+  expect(response.status).toBe(400);
+});
+
 test("Endpoint: airways nearby", async () => {
   const response = await fetch(
     `http://localhost:${PORT}/api/v1/airways/nearby?lat=22.246666&lon=113.613342&radius=1`

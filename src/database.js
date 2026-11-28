@@ -20,7 +20,17 @@ const runwayId = db.prepare("SELECT * FROM runway WHERE runway_id = ?")
 const procedure = db.prepare("SELECT * FROM approach WHERE approach_id = ? AND airport_ident LIKE ?")
 const procedureFix = db.prepare("SELECT * FROM approach_leg WHERE approach_id = ?")
 const transition = db.prepare("SELECT * FROM transition WHERE approach_id = ?")
-const transitionLeg = db.prepare("SELECT * FROM transition_leg WHERE transition_id = ?")
+const transitionLeg = db.prepare("SELECT * FROM transition_leg WHERE transition_id = ? ORDER BY transition_leg_id")
+const routeWaypoints = db.prepare("SELECT * FROM waypoint WHERE upper(ident) = upper(?) ORDER BY waypoint_id")
+const routeWaypointByRegion = db.prepare("SELECT * FROM waypoint WHERE upper(ident) = upper(?) AND upper(region) = upper(?) ORDER BY waypoint_id")
+const routeProcedures = db.prepare("SELECT * FROM approach WHERE airport_ident = ? AND upper(fix_ident) = upper(?) AND suffix = ? ORDER BY approach_id")
+const routeProceduresByName = db.prepare("SELECT * FROM approach WHERE upper(fix_ident) = upper(?) AND suffix = ? ORDER BY airport_ident, approach_id")
+const routeRunwayEnds = db.prepare("SELECT re.* FROM runway r JOIN airport a ON a.airport_id = r.airport_id JOIN runway_end re ON re.runway_end_id IN (r.primary_end_id, r.secondary_end_id) WHERE a.ident = ? ORDER BY re.name")
+const routeAirway = db.prepare("SELECT * FROM airway WHERE upper(airway_name) = upper(?) ORDER BY airway_fragment_no, sequence_no, airway_id")
+const routeProcedure = db.prepare("SELECT * FROM approach WHERE approach_id = ?")
+const routeProcedureFixes = db.prepare("SELECT * FROM approach_leg WHERE approach_id = ? ORDER BY approach_leg_id")
+const routeTransitions = db.prepare("SELECT * FROM transition WHERE approach_id = ? ORDER BY transition_id")
+const routeTransitionLegs = db.prepare("SELECT * FROM transition_leg WHERE transition_id = ? ORDER BY transition_leg_id")
 
 const EARTH_RADIUS_NM = 3440.065
 
@@ -605,7 +615,46 @@ function getTransitionLegs(transition_id) {
     return transitionLeg.all(transition_id)
 }
 
+function getRouteWaypoints(ident, region) {
+    return region ? routeWaypointByRegion.all(ident, region) : routeWaypoints.all(ident)
+}
+
+function getRouteProcedures(airportIdent, name, suffix) {
+    return routeProcedures.all(airportIdent, name, suffix)
+}
+
+function getRouteProceduresByName(name, suffix) {
+    return routeProceduresByName.all(name, suffix)
+}
+
+function getRouteRunwayEnds(airportIdent) {
+    return routeRunwayEnds.all(airportIdent)
+}
+
+function getRouteAirway(name) {
+    return routeAirway.all(name)
+}
+
+function getRouteProcedure(approachId) {
+    const row = routeProcedure.get(approachId)
+    if (!row) return null
+    return {
+        procedure: row,
+        fixes: routeProcedureFixes.all(approachId),
+        transitions: routeTransitions.all(approachId).map(item => ({
+            ...item,
+            legs: routeTransitionLegs.all(item.transition_id)
+        }))
+    }
+}
+
 module.exports = {
+    getRouteWaypoints,
+    getRouteProcedures,
+    getRouteProceduresByName,
+    getRouteRunwayEnds,
+    getRouteAirway,
+    getRouteProcedure,
     requestMetadata,
     searchWaypoint,
     searchWaypointNearby,
