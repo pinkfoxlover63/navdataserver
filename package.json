@@ -2,7 +2,7 @@
   "name": "navdataserver",
   "version": "1.0.0",
   "description": "",
-  "license": "ISC",
+  "license": "GPL-3.0-only",
   "author": "_PFL_",
   "type": "commonjs",
   "main": "src/index.js",
